@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sensi Master Elite | Creador: DANG</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root { --main-red: #ff003c; --gold: #ffb100; --bg: #0a0a0a; --card: #151515; }
+        body { background: var(--bg); color: white; font-family: 'Segoe UI', sans-serif; margin: 0; overflow-x: hidden; }
+        
+        /* Monedas */
+        .coin-status { position: fixed; top: 15px; left: 15px; background: rgba(0,0,0,0.9); border: 1px solid var(--gold); padding: 8px 15px; border-radius: 25px; z-index: 2000; display: flex; align-items: center; gap: 8px; }
+        .coin-status i { color: var(--gold); }
+
+        .container { max-width: 480px; margin: auto; padding: 20px; text-align: center; }
+        .header { margin-top: 50px; border-bottom: 2px solid var(--main-red); padding-bottom: 15px; }
+        .creator-tag { color: #888; font-size: 11px; letter-spacing: 3px; margin-top: 5px; font-weight: bold; }
+
+        /* Botones y Selects */
+        .btn { width: 100%; padding: 15px; border-radius: 12px; border: none; font-weight: bold; cursor: pointer; margin-bottom: 10px; font-size: 14px; text-transform: uppercase; }
+        .btn-ad { background: var(--gold); color: #000; }
+        .btn-game { background: #0084ff; color: #fff; }
+        select { width: 100%; padding: 15px; background: var(--card); border: 1px solid #333; color: white; border-radius: 12px; margin-bottom: 10px; }
+
+        /* Sensi Card */
+        .sensi-card { background: var(--card); border: 1px solid var(--main-red); border-radius: 20px; padding: 20px; display: none; margin-top: 20px; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .box { background: #222; padding: 10px; border-radius: 10px; border-bottom: 3px solid var(--gold); }
+
+        /* Estilos del Juego */
+        #gameWrapper { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #000; z-index: 3000; }
+        #gameCanvas { background: linear-gradient(#1a1a1a, #000); width: 100%; height: 100%; }
+        .game-ui { position: absolute; top: 20px; width: 100%; text-align: center; color: white; pointer-events: none; }
+        #gameOver { display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(0,0,0,0.95); padding: 30px; border-radius: 20px; border: 2px solid var(--main-red); text-align: center; width: 80%; }
+    </style>
+</head>
+<body>
+
+    <div class="coin-status">
+        <i class="fa-solid fa-coins"></i>
+        <span id="coinCount">0</span>
+    </div>
+
+    <div class="container" id="mainApp">
+        <div class="header">
+            <h1>SENSI MASTER ELITE</h1>
+            <div class="creator-tag">CREADOR: DANG</div>
+        </div>
+
+        <p style="color: #888; font-size: 13px; margin: 20px 0;">Gana monedas jugando o viendo anuncios para funciones VIP.</p>
+
+        <button class="btn btn-ad" onclick="verAnuncio()">
+            <i class="fa-solid fa-play"></i> VER ANUNCIO (+40 MONEDAS)
+        </button>
+
+        <button class="btn btn-game" onclick="abrirJuego()">
+            <i class="fa-solid fa-gamepad"></i> JUGAR DANG DASH (GANA $)
+        </button>
+
+        <select id="marca" onchange="cambiarModelos()">
+            <option value="">-- SELECCIONA MARCA --</option>
+            <option value="Samsung">SAMSUNG</option>
+            <option value="ZTE">ZTE</option>
+            <option value="Tecno">TECNO</option>
+            <option value="Xiaomi">XIAOMI</option>
+        </select>
+
+        <select id="modelo" onchange="mostrarSensi()">
+            <option value="">-- ELIGE TU CELULAR --</option>
+        </select>
+
+        <div id="sensiResult" class="sensi-card">
+            <h3 id="txtModelo" style="color: var(--main-red); margin-top: 0;">MODELO</h3>
+            <div class="grid">
+                <div class="box"><small>GENERAL</small><br><strong id="resG">200</strong></div>
+                <div class="box"><small>DPI</small><br><strong id="resD">600</strong></div>
+                <div class="box"><small>PUNTO ROJO</small><br><strong>100</strong></div>
+                <div class="box"><small>BOTÓN</small><br><strong>45%</strong></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="gameWrapper">
+        <div class="game-ui">
+            <div id="gameScore" style="font-size: 40px; font-weight: bold;">0</div>
+        </div>
+        <canvas id="gameCanvas"></canvas>
+        <div id="gameOver">
+            <h2 style="color: var(--main-red);">¡GAME OVER!</h2>
+            <p>Puntos: <span id="puntosFinales">0</span></p>
+            <p>Monedas ganadas: <span id="monedasGanadas">0</span></p>
+            <button class="btn btn-ad" onclick="reiniciarJuego()">REINTENTAR</button>
+            <button class="btn" style="background:#444; color:white;" onclick="cerrarJuego()">SALIR</button>
+        </div>
+    </div>
+
+    <script>
+        // --- LÓGICA DE MONEDAS Y SENSI ---
+        let wallet = parseInt(localStorage.getItem('dang_coins')) || 0;
+        document.getElementById('coinCount').innerText = wallet;
+
+        const db = {
+            "Samsung": { "A14": [200, 720], "A32": [198, 600], "S23 Ultra": [185, 411] },
+            "ZTE": { "V40 Smart": [200, 580], "V50 Design": [195, 620], "L210": [200, 450] },
+            "Tecno": { "Spark 10 Pro": [200, 720], "Pova 6": [192, 600] },
+            "Xiaomi": { "Redmi Note 13": [200, 610], "Poco X6": [180, 480] }
+        };
+
+        function updateCoins(val) {
+            wallet += val;
+            localStorage.setItem('dang_coins', wallet);
+            document.getElementById('coinCount').innerText = wallet;
+        }
+
+        function verAnuncio() {
+            window.open("https://www.google.com", "_blank"); // Cambia por tu link de Monetag/Adsterra
+            updateCoins(40);
+            alert("¡Ganaste 40 monedas!");
+        }
+
+        function cambiarModelos() {
+            const m = document.getElementById('marca').value;
+            const s = document.getElementById('modelo');
+            s.innerHTML = '<option value="">-- ELIGE TU CELULAR --</option>';
+            if(db[m]) Object.keys(db[m]).forEach(mod => {
+                let opt = document.createElement('option');
+                opt.value = mod; opt.innerText = mod;
+                s.appendChild(opt);
+            });
+        }
+
+        function mostrarSensi() {
+            const m = document.getElementById('marca').value;
+            const mod = document.getElementById('modelo').value;
+            if(db[m] && db[m][mod]) {
+                document.getElementById('txtModelo').innerText = mod;
+                document.getElementById('resG').innerText = db[m][mod][0];
+                document.getElementById('resD').innerText = db[m][mod][1];
+                document.getElementById('sensiResult').style.display = 'block';
+            }
+        }
+
+        // --- LÓGICA DEL JUEGO DANG DASH ---
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+        let gameActive = false;
+        let obstacles = [];
+        let frame = 0;
+        let score = 0;
+        let player = { x: 50, y: 0, w: 35, h: 35, dy: 0, jump: -10, grounded: false };
+
+        function abrirJuego() {
+            document.getElementById('mainApp').style.display = 'none';
+            document.getElementById('gameWrapper').style.display = 'block';
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            reiniciarJuego();
+        }
+
+        function cerrarJuego() {
+            gameActive = false;
+            document.getElementById('gameWrapper').style.display = 'none';
+            document.getElementById('mainApp').style.display = 'block';
+        }
+
+        function reiniciarJuego() {
+            score = 0;
+            obstacles = [];
+            player.y = canvas.height - 100;
+            player.dy = 0;
+            gameActive = true;
+            document.getElementById('gameOver').style.display = 'none';
+            animate();
+        }
+
+        window.addEventListener("touchstart", () => {
+            if(player.grounded) { player.dy = player.jump; player.grounded = false; }
+        });
+
+        function animate() {
+            if(!gameActive) return;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Jugador
+            player.dy += 0.6; // Gravedad
+            player.y += player.dy;
+            if(player.y + player.h > canvas.height - 50) {
+                player.y = canvas.height - 50 - player.h;
+                player.dy = 0;
+                player.grounded = true;
+            }
+
+            ctx.fillStyle = "#ff003c";
+            ctx.fillRect(player.x, player.y, player.w, player.h);
+
+            // Suelo
+            ctx.fillStyle = "#333";
+            ctx.fillRect(0, canvas.height - 50, canvas.width, 50);
+
+            // Obstáculos
+            if(frame % 100 === 0) {
+                obstacles.push({ x: canvas.width, y: canvas.height - 85, w: 30, h: 35 });
+            }
+
+            obstacles.forEach((obs, i) => {
+                obs.x -= 6;
+                ctx.fillStyle = "#ffb100";
+                ctx.beginPath();
+                ctx.moveTo(obs.x, obs.y + obs.h);
+                ctx.lineTo(obs.x + obs.w/2, obs.y);
+                ctx.lineTo(obs.x + obs.w, obs.y + obs.h);
+                ctx.fill();
+
+                // Colisión
+                if(player.x < obs.x + obs.w && player.x + player.w > obs.x && player.y < obs.y + obs.h && player.y + player.h > obs.y) {
+                    gameActive = false;
+                    const ganancia = Math.floor(score / 2);
+                    updateCoins(ganancia);
+                    document.getElementById('puntosFinales').innerText = score;
+                    document.getElementById('monedasGanadas').innerText = ganancia;
+                    document.getElementById('gameOver').style.display = 'block';
+                }
+
+                if(obs.x + obs.w < 0) { obstacles.splice(i, 1); score++; }
+            });
+
+            document.getElementById('gameScore').innerText = score;
+            frame++;
+            requestAnimationFrame(animate);
+        }
+    </script>
+</body>
+</html>
